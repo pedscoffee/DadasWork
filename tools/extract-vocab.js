@@ -18,6 +18,7 @@ const out = {
     sight: grab('garbage-truck.html', /const SIGHT = \[/),
     fetchLetters: grab('fetch.html', /const LETTERS = \[/),
     sort: grab('recycle-sort.html', /const MODES = \[/),
+    presents: grab('christmas-presents.html', /const WORDS = \[/),
 };
 fs.writeFileSync(path.join(__dirname, 'vocab.json'), JSON.stringify(out, null, 1));
 console.log(Object.entries(out).map(([k, v]) => k + ':' + (Array.isArray(v) ? v.length : Object.keys(v).length)).join('  '));

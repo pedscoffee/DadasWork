@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="icon" href="favicon.ico">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <title>🎁 Christmas Presents</title>
+    <link rel="stylesheet" href="shell.css">
+    <style>
+        html, body { background: #2d5a3d; }
+        .screen { background: rgba(30, 80, 50, .95); }
+        .screen h1 { text-shadow: 0 4px 0 #b71c1c; }
+        .screen p { color: #fff; }
+        .big-btn { background: linear-gradient(135deg, #ef5350, #c62828); box-shadow: 0 8px 0 #7f0000; }
+        .big-btn:active { box-shadow: 0 4px 0 #7f0000; }
+        #new-tree { background: none; border: none; color: #fff; opacity: .75; font: inherit; font-size: 16px; text-decoration: underline; cursor: pointer; }
+        #new-tree.hidden, #saved.hidden { display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="c"></canvas>
+    <button id="speak" aria-label="Say it again">🔊</button>
+    <div id="game-nav"><button id="nav-toggle" aria-label="Games">☰</button></div>
+    <div id="nav-overlay" class="hidden">
+        <button id="nav-close" aria-label="Close">✕</button>
+        <div class="nav-links"><!-- filled from games.js --></div>
+    </div>
+    <div id="start" class="screen">
+        <h1>🎁 Christmas Presents!</h1>
+        <p>Trace the letters on each present to read the word.<br>Then open it and see what's inside! 🎄</p>
+        <p id="saved" class="hidden"></p>
+        <button class="big-btn" id="start-btn">Open Presents!</button>
+        <button id="new-tree" class="hidden">start a new tree</button>
+    </div>
+
+<script src="voice.js"></script>
+<script src="scenery.js"></script>
+<script src="kit.js"></script>
+<script>
+// =============================================================
+// CHRISTMAS PRESENTS: trace a word, open the present
+//  1. A wrapped present slides in. Its big gift tag has a short
+//     word (cat, dog, sun, sled…) in school-style little letters
+//     (single-story a and g) on handwriting lines.
+//  2. Trace the letters. The next letter stands out, with a green
+//     start dot and arrows; whatever you trace turns red, and once
+//     most of a stroke is covered it snaps full (close is good
+//     enough, any order works). Each finished letter is named.
+//     (Keyboard: typing the next letter fills it in.)
+//  3. The word is read ("C, A, T. cat!") as each letter glows, the
+//     present shakes, the lid pops off and out comes a 🐱.
+//  4. The surprise goes under the tree and lights one bulb. Every
+//     5: jingle + "Ho ho ho!". 20 fills the tree: the star shines,
+//     Santa's sleigh picks everything up, and a fresh tree starts.
+//  What's under the tree is saved on this device.
+// =============================================================
+const canvas = document.getElementById('c');
+const ctx = Stage.init(canvas);
+const P = Math.PI, AZ = 'abcdefghijklmnopqrstuvwxyz'.split('');
+const FLOOR = 470, TX = 185;
+const BOX = { x: 470, y: 110, w: 460, h: 450 };
+const TAG = { x: BOX.x + 24, y: BOX.y + 80, w: BOX.w - 48, h: 340 };   // the big gift tag the word is written on
+let LINE_TOP = 0;      // letter units: 0 = tall line, 1 = middle, 2 = baseline, 3 = tail line (set per word)
+const SAVE_KEY = 'dadas-christmas-presents';
+
+// ---------- letter shapes (in units; y grows downward) ----------
+// L: line, A: arc (cx, cy, r, from, to: decreasing angle = counter-clockwise on screen),
+// E: elliptical arc (cx, cy, rx, ry, from, to), D: a dot to tap, M: move pen.
+const C_ARC = ['A', .5, 1.5, .5, -.2 * P, -1.8 * P];        // the "magic c" used by a, d, g, q
+const LETTERS = {
+    a: [[C_ARC], [['M', 1, 1], ['L', 1, 2]]],
+    b: [[['M', 0, 0], ['L', 0, 2]], [['A', .5, 1.5, .5, P, 3 * P]]],
+    c: [[['A', .5, 1.5, .5, -.25 * P, -1.75 * P]]],
+    d: [[C_ARC], [['M', 1, 0], ['L', 1, 2]]],
+    e: [[['M', .02, 1.5], ['L', 1, 1.5], ['A', .5, 1.5, .5, 0, -1.75 * P]]],
+    f: [[['A', .75, .4, .3, -.1 * P, -P], ['L', .45, 2]], [['M', .1, 1], ['L', .8, 1]]],
+    g: [[C_ARC], [['M', 1, 1], ['L', 1, 2.6], ['A', .55, 2.6, .45, 0, .95 * P]]],
+    h: [[['M', 0, 0], ['L', 0, 2]], [['M', 0, 1.5], ['A', .5, 1.5, .5, P, 2 * P], ['L', 1, 2]]],
+    i: [[['M', 0, 1], ['L', 0, 2]], [['D', 0, .55]]],
+    j: [[['M', .6, 1], ['L', .6, 2.6], ['A', .2, 2.6, .4, 0, .95 * P]], [['D', .6, .55]]],
+    k: [[['M', 0, 0], ['L', 0, 2]], [['M', .8, 1], ['L', 0, 1.55], ['L', .85, 2]]],
+    l: [[['M', 0, 0], ['L', 0, 2]]],
+    m: [[['M', 0, 1], ['L', 0, 2]], [['M', 0, 1.4], ['A', .35, 1.4, .35, P, 2 * P], ['L', .7, 2]], [['M', .7, 1.4], ['A', 1.05, 1.4, .35, P, 2 * P], ['L', 1.4, 2]]],
+    n: [[['M', 0, 1], ['L', 0, 2]], [['M', 0, 1.5], ['A', .5, 1.5, .5, P, 2 * P], ['L', 1, 2]]],
+    o: [[['A', .5, 1.5, .5, -.35 * P, -2.3 * P]]],
+    p: [[['M', 0, 1], ['L', 0, 3]], [['A', .5, 1.5, .5, P, 3 * P]]],
+    q: [[C_ARC], [['M', 1, 1], ['L', 1, 3]]],
+    r: [[['M', 0, 1], ['L', 0, 2]], [['M', 0, 1.5], ['A', .5, 1.5, .5, P, 1.8 * P]]],
+    s: [[['E', .5, 1.25, .4, .25, -.15 * P, -1.5 * P], ['E', .5, 1.75, .4, .25, -.5 * P, .85 * P]]],
+    t: [[['M', .4, .35], ['L', .4, 2]], [['M', .05, 1], ['L', .75, 1]]],
+    u: [[['M', 0, 1], ['L', 0, 1.5], ['A', .5, 1.5, .5, P, 0], ['L', 1, 1], ['L', 1, 2]]],
+    v: [[['M', 0, 1], ['L', .5, 2], ['L', 1, 1]]],
+    w: [[['M', 0, 1], ['L', .35, 2], ['L', .7, 1.2], ['L', 1.05, 2], ['L', 1.4, 1]]],
+    x: [[['M', 0, 1], ['L', 1, 2]], [['M', 1, 1], ['L', 0, 2]]],
+    y: [[['M', 0, 1], ['L', .5, 2]], [['M', 1, 1], ['L', .2, 3]]],
+    z: [[['M', 0, 1], ['L', 1, 1], ['L', 0, 2], ['L', 1, 2]]],
+};
+// Turn a letter into strokes of evenly spaced points (unit coordinates).
+function samplePoints(letter, step = .04) {
+    return LETTERS[letter].map(cmds => {
+        const pts = []; let cur = null, dot = false;
+        const add = (x, y) => { pts.push({ x, y }); cur = { x, y }; };
+        cmds.forEach(c => {
+            if (c[0] === 'M') { cur = { x: c[1], y: c[2] }; pts.push({ ...cur }); }
+            else if (c[0] === 'D') { dot = true; add(c[1], c[2]); }
+            else if (c[0] === 'L') {
+                const n = Math.max(1, Math.ceil(Math.hypot(c[1] - cur.x, c[2] - cur.y) / step)), s = cur;
+                for (let i = 1; i <= n; i++) add(s.x + (c[1] - s.x) * i / n, s.y + (c[2] - s.y) * i / n);
+            } else {
+                const [, cx, cy, rx, ry0, a0, a1] = c.length === 6 ? [c[0], c[1], c[2], c[3], c[3], c[4], c[5]] : c;
+                const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) * Math.max(rx, ry0) / step));
+                for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; add(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry0); }
+            }
+        });
+        return { pts, dot };
+    });
+}
+// Draw a letter (for tags and presents) centered at x, with the middle line at y.
+const SHAPES = {};
+AZ.forEach(l => {
+    const st = samplePoints(l, .08);
+    const xs = st.flatMap(s => s.pts.map(p => p.x));
+    SHAPES[l] = { st, cx: (Math.min(...xs) + Math.max(...xs)) / 2 };
+});
+function drawLetter(c, l, x, y, size, color, lw) {
+    const s = SHAPES[l];
+    c.strokeStyle = color; c.fillStyle = color; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
+    s.st.forEach(({ pts, dot }) => {
+        const X = p => x + (p.x - s.cx) * size, Y = p => y + (p.y - 1.5) * size;
+        if (dot) { c.beginPath(); c.arc(X(pts[0]), Y(pts[0]), lw * .7, 0, 7); c.fill(); return; }
+        c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p), Y(p)) : c.moveTo(X(p), Y(p))); c.stroke();
+    });
+}
+
+// ---------- wrapping paper ----------
+const PAPERS = [
+    { bg: '#d62828', fg: '#fff', rib: '#ffd23f', kind: 'dots' },
+    { bg: '#fff', fg: '#e63946', rib: '#2a9d8f', kind: 'stripes' },
+    { bg: '#1d6fb8', fg: '#e3f2fd', rib: '#fff', kind: 'flakes' },
+    { bg: '#2a9d4f', fg: '#ffd23f', rib: '#d62828', kind: 'stars' },
+    { bg: '#7b3fa0', fg: '#ffd23f', rib: '#ff8fab', kind: 'dots' },
+    { bg: '#f4a300', fg: '#fff', rib: '#d62828', kind: 'stripes' },
+    { bg: '#0b7a75', fg: '#fff', rib: '#ffd23f', kind: 'flakes' },
+    { bg: '#e85d9e', fg: '#fff', rib: '#7b3fa0', kind: 'stars' },
+];
+function starPath(c, x, y, r) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -P / 2 + i * P / 5, rr2 = i % 2 ? r * .45 : r; c.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+    c.closePath();
+}
+function paperFill(c, pp, x, y, w, h) {
+    const s = Math.max(8, w / 9);
+    c.fillStyle = pp.bg; c.fillRect(x, y, w, h);
+    c.fillStyle = pp.fg; c.strokeStyle = pp.fg;
+    if (pp.kind === 'stripes') {
+        c.lineWidth = s * .45;
+        for (let k = -h; k < w + h; k += s * 1.2) { c.beginPath(); c.moveTo(x + k, y); c.lineTo(x + k - h, y + h); c.stroke(); }
+        return;
+    }
+    let row = 0;
+    for (let yy = y + s * .5; yy < y + h + s; yy += s, row++) for (let xx = x + (row % 2 ? s * .5 : 0); xx < x + w + s; xx += s) {
+        if (pp.kind === 'dots') { c.beginPath(); c.arc(xx, yy, s * .16, 0, 7); c.fill(); }
+        else if (pp.kind === 'stars') { starPath(c, xx, yy, s * .22); c.fill(); }
+        else {
+            c.lineWidth = Math.max(1, s * .06);
+            for (let a = 0; a < 3; a++) { const an = a * P / 3; c.beginPath(); c.moveTo(xx - Math.cos(an) * s * .2, yy - Math.sin(an) * s * .2); c.lineTo(xx + Math.cos(an) * s * .2, yy + Math.sin(an) * s * .2); c.stroke(); }
+        }
+    }
+}
+// A wrapped present. (x, y) = top-left of the box front.
+// o.wrap: how far the paper has come down (0..1), o.ribV/o.ribH: ribbon growth, o.bow: bow pop (0..1+), o.tag: tag shown
+function drawPresent(c, x, y, w, h, pp, letter, o = {}) {
+    const { wrap = 1, ribV = 1, ribH = 1, bow = 1, tag = 1 } = o;
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.ellipse(x + w / 2, y + h, w * .55, w * .06 + 2, 0, 0, 7); c.fill();
+    if (wrap > 0) {
+        c.save(); c.beginPath(); c.rect(x - 1, y - 1, w + 2, (h + 2) * wrap); c.clip();
+        paperFill(c, pp, x, y, w, h);
+        c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, y, w, h * .12);      // lid
+        c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(x, y + h * .12, w, Math.max(2, h * .02));
+        c.restore();
+        if (wrap < 1) {   // the rolling edge of the paper
+            c.fillStyle = pp.bg; c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 2;
+            rr(c, x - 6, y + h * wrap - 8, w + 12, 16, 8); c.fill(); c.stroke();
+        }
+    }
+    const rw = Math.max(3, w * .11);
+    c.fillStyle = pp.rib;
+    if (ribV > 0) c.fillRect(x + w / 2 - rw / 2, y, rw, h * ribV);
+    if (ribH > 0) c.fillRect(x + w / 2 - (w / 2) * ribH, y + h * .5 - rw / 2, w * ribH, rw);
+    if (bow > 0) {
+        const b = w * .2 * Math.min(1.25, bow);
+        c.save(); c.translate(x + w / 2, y);
+        c.fillStyle = pp.rib; c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = Math.max(1, w * .008);
+        [-1, 1].forEach(d => {
+            c.beginPath(); c.ellipse(d * b * .55, -b * .35, b * .6, b * .35, d * -.5, 0, 7); c.fill(); c.stroke();
+            c.beginPath(); c.moveTo(0, 0); c.lineTo(d * b * .5, b * .7); c.lineTo(d * b * .25, b * .75); c.closePath(); c.fill();
+        });
+        c.beginPath(); c.arc(0, -b * .1, b * .22, 0, 7); c.fill(); c.stroke();
+        c.restore();
+    }
+    if (tag > 0 && letter) {   // the gift tag with the letter
+        const r = w * .15 * tag, tx = x + w * .78, ty = y + h * .76;
+        c.strokeStyle = pp.rib; c.lineWidth = Math.max(1, w * .01);
+        c.beginPath(); c.moveTo(x + w / 2, y + h * .5); c.quadraticCurveTo(tx - r, ty - r * 1.6, tx, ty - r); c.stroke();
+        c.fillStyle = '#fffbe9'; c.strokeStyle = 'rgba(0,0,0,.25)';
+        c.beginPath(); c.arc(tx, ty, r, 0, 7); c.fill(); c.stroke();
+        drawLetter(c, letter, tx, ty - r * .12, r * .52, '#b71c1c', Math.max(1.5, r * .16));
+    }
+    c.restore();
+}
+
+// ---------- the words (each one is what's inside its present) ----------
+const WORDS = [
+    ['cat', '🐱'], ['dog', '🐶'], ['pig', '🐷'], ['hen', '🐔'], ['fox', '🦊'], ['bat', '🦇'], ['bug', '🐛'], ['sun', '☀️'],
+    ['hat', '🎩'], ['bus', '🚌'], ['bed', '🛏️'], ['box', '📦'], ['map', '🗺️'], ['pen', '🖊️'], ['web', '🕸️'], ['van', '🚐'],
+    ['jet', '✈️'], ['cup', '☕'], ['egg', '🥚'], ['cow', '🐮'], ['bee', '🐝'], ['owl', '🦉'], ['ant', '🐜'], ['car', '🚗'],
+    ['pie', '🥧'], ['key', '🔑'], ['elf', '🧝'], ['sled', '🛷'], ['bell', '🔔'], ['star', '⭐'], ['drum', '🥁'], ['frog', '🐸'],
+];
+const EMOJI = Object.fromEntries(WORDS);
+const FULL = 20;    // presents under the tree before the big party
+
+// ---------- the tree, its bulbs and the spots under it ----------
+const BULBS = (() => {
+    const r = Scenery.rng(1225), out = [];
+    let tries = 0;
+    while (out.length < FULL && tries++ < 5000) {
+        const y = 125 + r() * 315, hw = (20 + (y - 90) / 360 * 150) * .82, x = TX + (r() * 2 - 1) * hw;
+        if (out.every(b => Math.hypot(b.x - x, b.y - y) > 40)) out.push({ x, y, c: ['#ff5252', '#ffd23f', '#4fc3f7', '#69f0ae', '#ff80ab', '#ffab40'][out.length % 6] });
+    }
+    return out.sort((a, b) => b.y - a.y);   // light from the bottom up
+})();
+const SLOTS = (() => {
+    const r = Scenery.rng(2412), out = [];
+    [[500, 4], [528, 5], [560, 5], [594, 6]].forEach(([base, n]) => {
+        for (let i = 0; i < n; i++) {
+            const w = 48 + r() * 8;
+            out.push({ x: TX + (i - (n - 1) / 2) * 58 + (r() - .5) * 8, y: base, w });
+        }
+    });
+    return out;
+})();
+
+// ---------- state ----------
+let t = 0, last = 0, stage = 'menu', stT = 0, idle = 0;
+// stage: in (present slides in) | trace | open (word read, present opens) | fly | flown | party
+let done = [];            // [{ w }] what's under the tree, in order
+let word = 'cat', paper = 0, letters = [], strokes = [], ink = [], pen = null, autofill = false, U = 100;
+let particles = [], snow = [], lastTone = 0, banner = null;
+
+function load() { try { done = (JSON.parse(localStorage.getItem(SAVE_KEY)) || {}).done || []; } catch (e) { done = []; } done = done.filter(d => EMOJI[d.w]).slice(0, FULL); }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ done })); } catch (e) { } }
+
+// Lay the word out on the present's tag, letter by letter.
+function setupWord(w) {
+    word = w; ink = []; autofill = false;
+    const shapes = w.split('').map(l => {
+        const st = samplePoints(l, .045), xs = st.flatMap(s => s.pts.map(p => p.x));
+        return { l, st, x0: Math.min(...xs), x1: Math.max(...xs) };
+    });
+    const GAP = .5, widthU = shapes.reduce((a, s) => a + Math.max(.3, s.x1 - s.x0), 0) + GAP * (shapes.length - 1);
+    U = Math.min(100, (TAG.w - 80) / widthU);
+    let x = TAG.x + TAG.w / 2 - widthU * U / 2;
+    const top = TAG.y + TAG.h / 2 - 1.5 * U;     // middle of the four lines sits in the middle of the tag
+    letters = []; strokes = [];
+    shapes.forEach((s, li) => {
+        const wU = Math.max(.3, s.x1 - s.x0);
+        const cx = x + wU * U / 2, shift = cx - ((s.x0 + s.x1) / 2) * U;
+        letters.push({ l: s.l, cx, done: false });
+        s.st.forEach(st => strokes.push({ li, dot: st.dot, done: false, pts: st.pts.map(p => ({ x: shift + p.x * U, y: top + p.y * U, hit: false })) }));
+        x += wU * U + GAP * U;
+    });
+    LINE_TOP = top;
+}
+let bag = [];
+function nextWord() {
+    if (done.length === 0 && !bag.length) return 'cat';
+    if (!bag.length) bag = WORDS.map(w => w[0]).filter(w => w !== word).sort(() => Math.random() - .5);
+    return bag.pop();
+}
+const spell = (w) => w.toUpperCase().split('').join(', ');
+const curLetter = () => letters.find(l => !l.done);
+function prompt() { return stage === 'trace' || stage === 'in' ? 'Trace the letters to open it!' : stage === 'open' || stage === 'fly' ? `${spell(word)}. ${word}!` : ''; }
+function newBox() {
+    setupWord(nextWord());
+    paper = Math.floor(Math.random() * PAPERS.length);
+    stage = 'in'; stT = 0; idle = 0;
+    say('Here comes a present! Trace the letters to open it!');
+}
+const nextStroke = () => { const L = curLetter(); return L ? strokes.find(s => !s.done && letters[s.li] === L) : null; };
+const progress = () => { const all = strokes.flatMap(s => s.pts); return all.filter(p => p.hit).length / all.length; };
+
+function finishStroke(s) {
+    if (s.done) return;
+    s.done = true; s.pts.forEach(p => p.hit = true);
+    const k = strokes.filter(x => x.done).length;
+    tone(660 + k * 60, .12, 'triangle', .16); tone(990 + k * 60, .18, 'triangle', .12, null, .07);
+    const e = s.pts[s.pts.length - 1];
+    sparkle(e.x, e.y, 8, '#ffd23f');
+    const L = letters[s.li];
+    if (!L.done && strokes.every(x => x.li !== s.li || x.done)) {
+        L.done = true;
+        if (letters.every(l => l.done)) wordDone();
+        else say(L.l.toUpperCase() + '!');
+    }
+}
+function wordDone() {
+    stage = 'open'; stT = 0; pen = null;
+    strokes.forEach(s => s.pts.forEach((p, i) => i % 3 === 0 && sparkle(p.x, p.y, 1, '#ffd23f')));
+    say(`${spell(word)}. ${word}!`, true);
+}
+function landed() {
+    done.push({ w: word }); save();
+    const s = SLOTS[done.length - 1];
+    thump(); sparkle(s.x, s.y - 20, 12, '#fff');
+    const b = BULBS[done.length - 1]; if (b) sparkle(b.x, b.y, 10, b.c);
+    if (done.length >= FULL) { party(); return; }
+    if (done.length % 5 === 0) {
+        jingle(); rain(['🎁', '⭐', '❄️', '🎄'], 18);
+        say(`${NUM_WORDS[done.length]} presents! Ho ho ho!`);
+        banner = { text: `🎁 ${done.length}!`, life: 2.5 };
+        setTimeout(newBox, 2600);
+    } else setTimeout(newBox, 500);
+}
+function party() {
+    stage = 'party'; stT = 0;
+    jingle(); setTimeout(jingle, 2600);
+    rain(['🎁', '🎄', '⭐', '❄️', '🎅', '🦌', '🔔'], 60);
+    say('The tree is full! Merry Christmas!');
+    banner = { text: 'Merry Christmas! 🎄', life: 5 };
+}
+
+// ---------- sounds ----------
+function noise(dur, freq, vol, type = 'highpass', delay = 0) {
+    try {
+        _AC = _AC || new (window.AudioContext || window.webkitAudioContext)();
+        const n = _AC.sampleRate * dur, buf = _AC.createBuffer(1, n, _AC.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2) * (Math.random() < .3 ? 1 : .3);
+        const s = _AC.createBufferSource(), f = _AC.createBiquadFilter(), g = _AC.createGain();
+        f.type = type; f.frequency.value = freq; g.gain.value = vol;
+        s.buffer = buf; s.connect(f).connect(g).connect(_AC.destination); s.start(_AC.currentTime + delay);
+    } catch (e) { }
+}
+const crinkle = () => { for (let i = 0; i < 6; i++) noise(.12, 2500 + Math.random() * 2000, .35, 'highpass', i * .13); };
+const zip = (d = 0) => tone(400, .3, 'sawtooth', .05, 1400, d);
+const pop = () => { tone(300, .08, 'sine', .25, 900); tone(1200, .15, 'triangle', .12, null, .06); };
+const thump = () => { tone(160, .18, 'sine', .3, 70); noise(.08, 600, .2, 'lowpass'); };
+function jingle() {   // Jingle Bells (traditional)
+    const E = 659, G = 784, C = 523, D = 587;
+    [[E, 0], [E, .2], [E, .4], [E, .8], [E, 1], [E, 1.2], [E, 1.6], [G, 1.8], [C, 2.05], [D, 2.25], [E, 2.45]]
+        .forEach(([f, d]) => { tone(f, .22, 'triangle', .16, null, d); tone(f * 2, .1, 'sine', .04, null, d); });
+}
+
+// ---------- input ----------
+function traceTo(p) {
+    if (!pen) return;
+    const a = pen, b = p, dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy || 1, hit = Math.max(30, U * .38);
+    let gained = 0;
+    strokes.forEach(s => {
+        if (s.done) return;
+        s.pts.forEach(q => {
+            if (q.hit) return;
+            const k = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / L2));
+            if (Math.hypot(a.x + dx * k - q.x, a.y + dy * k - q.y) < hit + (s.dot ? 14 : 0)) { q.hit = true; gained++; }
+        });
+        if (s.pts.filter(q => q.hit).length / s.pts.length >= (s.dot ? 1 : .8)) finishStroke(s);
+    });
+    if (gained && t - lastTone > .06) { lastTone = t; tone(320 + progress() * 700, .07, 'sine', .07); }
+    if (gained) idle = 0;
+    pen = p;
+    ink.push(p); if (ink.length > 80) ink.shift();
+}
+canvas.addEventListener('pointerdown', (e) => {
+    if (stage !== 'trace') return;
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+    const p = Stage.toWorld(e);
+    if (p.x < BOX.x - 60 || p.y < BOX.y - 60) { say(prompt()); return; }
+    pen = p; ink.push(null, p); traceTo(p);
+});
+canvas.addEventListener('pointermove', (e) => { if (pen && stage === 'trace') traceTo(Stage.toWorld(e)); });
+const lift = () => { pen = null; };
+canvas.addEventListener('pointerup', lift);
+canvas.addEventListener('pointercancel', lift);
+addEventListener('keydown', (e) => {
+    // keyboard: typing the next letter fills it in
+    if (stage !== 'trace' || e.key.length !== 1) return;
+    const L = curLetter();
+    if (L && e.key.toLowerCase() === L.l) { autofill = true; idle = 0; }
+    else if (/[a-z]/i.test(e.key) && L) say(`${L.l.toUpperCase()}!`, true);
+});
+document.getElementById('start-btn').addEventListener('click', () => {
+    document.getElementById('start').classList.add('hidden');
+    if (done.length >= FULL) { done = []; save(); }
+    newBox();
+});
+document.getElementById('new-tree').addEventListener('click', () => { done = []; save(); showSaved(); });
+document.getElementById('speak').addEventListener('click', () => say(prompt(), true));
+function showSaved() {
+    const s = document.getElementById('saved'), b = document.getElementById('new-tree');
+    s.textContent = `🎄 ${done.length} present${done.length === 1 ? '' : 's'} under the tree`;
+    s.classList.toggle('hidden', !done.length); b.classList.toggle('hidden', !done.length);
+}
+
+// ---------- update ----------
+function sparkle(x, y, n, c) {
+    for (let i = 0; i < n; i++) particles.push({ x, y, vx: (Math.random() - .5) * 300, vy: -Math.random() * 260, life: .6 + Math.random() * .6, c, star: Math.random() < .5 });
+}
+const OPEN_AT = 2.4, FLY_AT = 5.6;
+function update(dt) {
+    stT += dt; idle += dt;
+    if (stage === 'in' && stT > .7) { stage = 'trace'; stT = 0; }
+    if (stage === 'trace') {
+        if (autofill) {   // keyboard: fill the current letter in, stroke by stroke
+            const s = nextStroke();
+            if (s) { let n = 6; s.pts.forEach(q => { if (!q.hit && n-- > 0) q.hit = true; }); if (s.pts.every(q => q.hit)) { finishStroke(s); if (!s.dot && letters[s.li].done) autofill = false; } }
+            else autofill = false;
+        }
+        if (idle > 11) { idle = 0; say('Trace the letters to open it!'); }
+    }
+    if (stage === 'open') {
+        const w = stT, at = (x) => w > x && w - dt <= x;
+        if (at(1.6)) crinkle();
+        if (at(OPEN_AT)) { pop(); zip(); sparkle(BOX.x + BOX.w / 2, BOX.y + 150, 40, '#ffd23f'); sparkle(BOX.x + BOX.w / 2, BOX.y + 150, 20, '#fff'); }
+        if (at(OPEN_AT + .9)) say(`${word[0].toUpperCase() + word.slice(1)}! You read it!`);
+        if (w > FLY_AT) { stage = 'fly'; stT = 0; tone(900, .5, 'sine', .08, 300); }
+    }
+    if (stage === 'fly' && stT > .9) { stage = 'flown'; landed(); }
+    if (stage === 'party') {
+        if (stT > 4 && Math.random() < dt * 4) sparkle(TX, 82, 6, '#ffd23f');
+        if (stT > 9.5) { done = []; save(); newBox(); }
+    }
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+    if (banner) { banner.life -= dt; if (banner.life <= 0) banner = null; }
+}
+
+// ---------- drawing ----------
+function drawRoom(c) {
+    const { vx0, vx1, vy0, vy1 } = Stage;
+    // wall
+    c.fillStyle = '#f6e7cf'; c.fillRect(vx0, vy0, vx1 - vx0, FLOOR - vy0);
+    c.fillStyle = '#efdbbb';
+    for (let x = Math.floor(vx0 / 40) * 40; x < vx1; x += 40) c.fillRect(x, vy0, 16, FLOOR - vy0);
+    // window with snow, between the tree and the box
+    const wx = 352, wy = 150, ww = 96, wh = 150;
+    c.fillStyle = '#fff'; rr(c, wx - 8, wy - 8, ww + 16, wh + 16, 8); c.fill();
+    const g = c.createLinearGradient(0, wy, 0, wy + wh); g.addColorStop(0, '#0d2149'); g.addColorStop(1, '#3a5a99');
+    c.fillStyle = g; c.fillRect(wx, wy, ww, wh);
+    c.fillStyle = '#fffde7'; c.beginPath(); c.arc(wx + 70, wy + 28, 12, 0, 7); c.fill();
+    c.fillStyle = '#eef6ff'; c.beginPath(); c.moveTo(wx, wy + wh); c.quadraticCurveTo(wx + 40, wy + wh - 30, wx + ww, wy + wh - 12); c.lineTo(wx + ww, wy + wh); c.fill();
+    c.save(); c.beginPath(); c.rect(wx, wy, ww, wh); c.clip();
+    c.fillStyle = '#fff';
+    snow.forEach(f => { c.beginPath(); c.arc(wx + f.x * ww, wy + ((f.y + t * f.s) % 1) * wh, f.r, 0, 7); c.fill(); });
+    c.restore();
+    c.fillStyle = '#fff'; c.fillRect(wx + ww / 2 - 3, wy, 6, wh); c.fillRect(wx, wy + wh / 2 - 3, ww, 6);
+    // garland with lights along the top
+    c.strokeStyle = '#2e7d32'; c.lineWidth = 14; c.lineCap = 'round';
+    c.beginPath();
+    for (let x = vx0 - 20; x < vx1 + 20; x += 8) c.lineTo(x, vy0 + 18 + Math.abs(Math.sin((x + 30) / 120 * P)) * 26);
+    c.stroke();
+    for (let x = Math.floor(vx0 / 60) * 60 + 30, i = 0; x < vx1; x += 60, i++) {
+        const y = vy0 + 22 + Math.abs(Math.sin((x + 30) / 120 * P)) * 26, on = Math.sin(t * 3 + i) > -.3;
+        c.fillStyle = on ? ['#ff5252', '#ffd23f', '#4fc3f7', '#69f0ae'][((i % 4) + 4) % 4] : '#777';
+        c.beginPath(); c.ellipse(x, y + 8, 5, 8, 0, 0, 7); c.fill();
+    }
+    // floor
+    c.fillStyle = '#b07a4f'; c.fillRect(vx0, FLOOR, vx1 - vx0, vy1 - FLOOR);
+    c.fillStyle = '#8d5b35'; c.fillRect(vx0, FLOOR, vx1 - vx0, 8);
+    c.strokeStyle = 'rgba(80,45,20,.3)'; c.lineWidth = 2;
+    for (let y = FLOOR + 32; y < vy1; y += 32) { c.beginPath(); c.moveTo(vx0, y); c.lineTo(vx1, y); c.stroke(); }
+    // rug under the tree
+    c.fillStyle = '#c62828'; c.beginPath(); c.ellipse(TX, 555, 210, 48, 0, 0, 7); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 4; c.setLineDash([10, 8]); c.beginPath(); c.ellipse(TX, 555, 190, 38, 0, 0, 7); c.stroke(); c.setLineDash([]);
+}
+function drawTree(c) {
+    c.fillStyle = '#6d4c41'; c.fillRect(TX - 20, 430, 40, 70);
+    const tiers = [[95, 200, 70], [160, 290, 115], [230, 380, 150], [300, 460, 175]];
+    for (let i = tiers.length - 1; i >= 0; i--) {
+        const [top, bot, hw] = tiers[i];
+        c.fillStyle = i % 2 ? '#2e7d32' : '#388e3c';
+        c.beginPath(); c.moveTo(TX, top);
+        c.lineTo(TX + hw, bot);
+        for (let k = 1; k <= 6; k++) c.quadraticCurveTo(TX + hw - (k - .5) * hw / 3, bot + 14, TX + hw - k * hw / 3, bot);
+        c.closePath(); c.fill();
+    }
+    // tinsel
+    c.strokeStyle = 'rgba(255,215,64,.7)'; c.lineWidth = 3;
+    [[175, 60], [260, 100], [345, 135], [425, 160]].forEach(([y, hw]) => { c.beginPath(); c.moveTo(TX - hw, y - 15); c.quadraticCurveTo(TX, y + 25, TX + hw, y - 5); c.stroke(); });
+    // bulbs: one lights up for every present
+    BULBS.forEach((b, i) => {
+        const on = i < done.length;
+        if (on) {
+            const gl = c.createRadialGradient(b.x, b.y, 2, b.x, b.y, 22);
+            gl.addColorStop(0, b.c); gl.addColorStop(1, 'rgba(255,255,255,0)');
+            c.globalAlpha = .55 + Math.sin(t * 3 + i) * .25; c.fillStyle = gl; c.beginPath(); c.arc(b.x, b.y, 22, 0, 7); c.fill(); c.globalAlpha = 1;
+        }
+        c.fillStyle = on ? b.c : 'rgba(255,255,255,.35)';
+        c.beginPath(); c.arc(b.x, b.y, 8, 0, 7); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(b.x - 2.5, b.y - 2.5, 2.5, 0, 7); c.fill();
+    });
+    // star: glows brighter as the pile grows, shines when the tree is full
+    const full = done.length >= FULL || stage === 'party', glow = full ? 1 : done.length / (FULL * 1.5);
+    if (glow > 0) {
+        const gl = c.createRadialGradient(TX, 80, 4, TX, 80, 70);
+        gl.addColorStop(0, `rgba(255,236,150,${.8 * glow})`); gl.addColorStop(1, 'rgba(255,236,150,0)');
+        c.fillStyle = gl; c.beginPath(); c.arc(TX, 80, 70, 0, 7); c.fill();
+    }
+    c.save(); c.translate(TX, 80); c.rotate(full ? Math.sin(t * 2) * .15 : 0);
+    starPath(c, 0, 0, full ? 34 + Math.sin(t * 6) * 3 : 28); c.fillStyle = '#ffd23f'; c.fill(); c.strokeStyle = '#f9a825'; c.lineWidth = 3; c.stroke();
+    c.restore();
+}
+function drawPile(c) {
+    const lift = stage === 'party' ? Math.max(0, stT - 6.5) : 0;    // everything floats up to the sleigh at the end
+    done.forEach((d, i) => {
+        const s = SLOTS[i]; if (!s) return;
+        const up = lift * lift * 260 * (1 + (i % 5) * .15), wob = lift ? Math.sin(t * 6 + i) * 4 : 0;
+        if (!up) { c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(s.x, s.y, s.w * .45, 6, 0, 0, 7); c.fill(); }
+        emoji(c, EMOJI[d.w], s.x + wob, s.y - s.w * .45 - up, s.w);
+    });
+    if (lift) { emoji(c, '🛷', 1100 - lift * 420, 40 + Math.sin(t * 4) * 8, 70); emoji(c, '🦌', 1190 - lift * 420, 30 + Math.sin(t * 4 + 1) * 8, 56); }
+}
+// a word in school letters, centered at x, middle line at y
+function drawWord(c, w, x, y, size, color, lw) {
+    const ws = w.split('').map(l => { const xs = SHAPES[l].st.flatMap(s => s.pts.map(p => p.x)); return Math.max(.3, Math.max(...xs) - Math.min(...xs)); });
+    const total = ws.reduce((a, b) => a + b, 0) + .5 * (ws.length - 1);
+    let cx = x - total * size / 2;
+    w.split('').forEach((l, i) => { drawLetter(c, l, cx + ws[i] * size / 2, y, size, color, lw); cx += (ws[i] + .5) * size; });
+}
+const ease = (k) => k * k * (3 - 2 * k), clamp = (k) => Math.max(0, Math.min(1, k));
+const SMALL = { x: 560, y: 390, w: 280, h: 170 };
+function drawBox(c) {
+    const pp = PAPERS[paper];
+    let x = BOX.x, y = BOX.y, w = BOX.w, h = BOX.h;
+    if (stage === 'in') x += (1 - Math.min(1, stT / .7)) ** 2 * 620;
+    const opened = stage === 'open' ? clamp((stT - OPEN_AT) / .5) : (stage === 'fly' || stage === 'flown' || stage === 'party') ? 1 : 0;
+    if (stage === 'party' || (stage === 'flown' && !opened)) return;
+
+    if (opened <= 0) {
+        // still wrapped: shake with excitement while the word is read
+        let rot = 0;
+        if (stage === 'open') { const k = clamp((stT - 1.4) / 1); rot = Math.sin(stT * 40) * .025 * k; }
+        c.save(); c.translate(x + w / 2, y + h); c.rotate(rot); c.translate(-(x + w / 2), -(y + h));
+        drawPresent(c, x, y, w, h, pp, null, { tag: 0 });
+        // the big gift tag with the word to trace
+        const tx = TAG.x + (x - BOX.x);
+        c.fillStyle = 'rgba(0,0,0,.2)'; rr(c, tx + 5, TAG.y + 7, TAG.w, TAG.h, 18); c.fill();
+        c.fillStyle = '#fffbe9'; rr(c, tx, TAG.y, TAG.w, TAG.h, 18); c.fill();
+        c.strokeStyle = pp.rib; c.lineWidth = 6; rr(c, tx + 8, TAG.y + 8, TAG.w - 16, TAG.h - 16, 12); c.stroke();
+        c.lineWidth = 3;
+        [[0, 'rgba(60,60,90,.35)', []], [1, 'rgba(60,60,90,.35)', [14, 10]], [2, 'rgba(183,28,28,.55)', []], [3, 'rgba(60,60,90,.25)', []]].forEach(([u, col, dash]) => {
+            c.strokeStyle = col; c.setLineDash(dash); c.beginPath(); c.moveTo(tx + 22, LINE_TOP + u * U); c.lineTo(tx + TAG.w - 22, LINE_TOP + u * U); c.stroke();
+        });
+        c.setLineDash([]);
+        c.save(); c.translate(x - BOX.x, 0); drawTrack(c); c.restore();
+        c.restore();
+        return;
+    }
+    // opening: the present shrinks down, the lid pops off and the surprise comes out
+    const e = ease(opened);
+    const bx = x + (SMALL.x - x) * e, by = y + (SMALL.y - y) * e, bw = w + (SMALL.w - w) * e, bh = h + (SMALL.h - h) * e;
+    // the inside of the box
+    c.fillStyle = '#5d3a1a'; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + 18, by - 16); c.lineTo(bx + bw - 18, by - 16); c.lineTo(bx + bw, by); c.fill();
+    // the surprise
+    const flyK = stage === 'fly' ? ease(clamp(stT / .9)) : stage === 'flown' ? 1 : 0;
+    if (stage !== 'flown') {
+        const pk = stage === 'open' ? clamp((stT - OPEN_AT - .1) / .6) : 1;
+        const bounce = stage === 'open' ? Math.abs(Math.sin((stT - OPEN_AT) * 5)) * 14 * Math.max(0, 1 - (stT - OPEN_AT) / 2.5) : 0;
+        const ex0 = SMALL.x + SMALL.w / 2, ey0 = SMALL.y - 105 - bounce, size0 = 210 * (pk < 1 ? .3 + .7 * pk + Math.sin(pk * P) * .25 : 1);
+        const s = SLOTS[done.length] || SLOTS[SLOTS.length - 1];
+        const ex = ex0 + (s.x - ex0) * flyK, ey = ey0 + (s.y - s.w * .45 - ey0) * flyK - Math.sin(flyK * P) * 160, size = size0 + (s.w - size0) * flyK;
+        if (pk > 0 && !flyK) {   // light burst behind it
+            const gl = c.createRadialGradient(ex, ey, 10, ex, ey, 170);
+            gl.addColorStop(0, `rgba(255,240,170,${.8 * pk})`); gl.addColorStop(1, 'rgba(255,240,170,0)');
+            c.fillStyle = gl; c.beginPath(); c.arc(ex, ey, 170, 0, 7); c.fill();
+        }
+        if (pk > 0) emoji(c, EMOJI[word], ex, ey, size);
+    }
+    // the box front, with the word on it
+    c.globalAlpha = stage === 'fly' ? 1 - flyK * .9 : stage === 'flown' ? .1 : 1;
+    drawPresent(c, bx, by, bw, bh, pp, null, { tag: 0, bow: 0 });
+    c.fillStyle = '#fffbe9'; rr(c, bx + bw * .15, by + bh * .3, bw * .7, bh * .5, 14); c.fill();
+    c.strokeStyle = pp.rib; c.lineWidth = 3; c.stroke();
+    drawWord(c, word, bx + bw / 2, by + bh * .55, Math.min(46, bw * .7 / (word.length * 1.5)), '#b71c1c', 7);
+    c.globalAlpha = 1;
+    // the lid (with the bow) flies away
+    if (stage === 'open' && opened < 1) {
+        c.save(); c.translate(x + w / 2 + opened * 260, y - opened * 260); c.rotate(opened * 1.2); c.globalAlpha = 1 - opened;
+        c.fillStyle = pp.bg; c.fillRect(-w / 2 - 8, -10, w + 16, 60);
+        c.fillStyle = pp.rib; c.fillRect(-w * .055, -10, w * .11, 60);
+        c.restore(); c.globalAlpha = 1;
+    }
+}
+function drawTrack(c) {
+    const ns = stage === 'trace' ? nextStroke() : null, cur = curLetter();
+    const path = (pts) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); };
+    const TRACK = Math.max(26, U * .34);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    // the track to trace (the next letter stands out, later ones wait quietly)
+    strokes.forEach(s => {
+        const L = letters[s.li], waiting = stage === 'trace' && L !== cur && !L.done;
+        c.globalAlpha = waiting ? .55 : 1;
+        if (s.dot) { c.fillStyle = waiting ? '#e8e3d0' : '#dfe9f5'; c.beginPath(); c.arc(s.pts[0].x, s.pts[0].y, TRACK * .6, 0, 7); c.fill(); c.globalAlpha = 1; return; }
+        c.strokeStyle = waiting ? '#e8e3d0' : '#cfdcec'; c.lineWidth = TRACK + 6; path(s.pts); c.stroke();
+        c.strokeStyle = '#fff'; c.lineWidth = TRACK; path(s.pts); c.stroke();
+        c.strokeStyle = 'rgba(60,60,90,.35)'; c.lineWidth = 3; c.setLineDash([2, 10]); path(s.pts); c.stroke(); c.setLineDash([]);
+        c.globalAlpha = 1;
+    });
+    // what has been traced; while the word is read, each letter turns gold in turn
+    strokes.forEach(s => {
+        let col = '#e63946';
+        if (stage === 'open') { const on = stT > .2 + s.li * .5, all = stT > .2 + letters.length * .5 + .2; col = all ? (Math.sin(stT * 10) > 0 ? '#ffd23f' : '#ffb300') : on ? '#ffb300' : '#e63946'; }
+        c.strokeStyle = col; c.fillStyle = col; c.lineWidth = TRACK - 8;
+        if (s.dot) { if (s.pts[0].hit) { c.beginPath(); c.arc(s.pts[0].x, s.pts[0].y, TRACK * .5, 0, 7); c.fill(); } return; }
+        for (let i = 1; i < s.pts.length; i++) if (s.pts[i].hit && s.pts[i - 1].hit) { c.beginPath(); c.moveTo(s.pts[i - 1].x, s.pts[i - 1].y); c.lineTo(s.pts[i].x, s.pts[i].y); c.stroke(); }
+    });
+    // where to go next: green start dot + arrows
+    if (ns) {
+        const p0 = ns.pts[0], pulse = 1 + Math.sin(t * 5) * .15;
+        if (!ns.dot) {
+            c.fillStyle = 'rgba(46,125,50,.85)';
+            let dist = 0;
+            for (let i = 1; i < ns.pts.length - 2; i++) {
+                dist += Math.hypot(ns.pts[i].x - ns.pts[i - 1].x, ns.pts[i].y - ns.pts[i - 1].y);
+                if (dist < 36) continue;
+                dist = 0;
+                const a = ns.pts[i], b = ns.pts[i + 2];
+                if (a.hit) continue;
+                c.save(); c.translate(a.x, a.y); c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+                c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, -7); c.lineTo(-2, 0); c.lineTo(-5, 7); c.closePath(); c.fill();
+                c.restore();
+            }
+        }
+        c.fillStyle = '#43a047'; c.strokeStyle = '#fff'; c.lineWidth = 4;
+        c.beginPath(); c.arc(p0.x, p0.y, 13 * pulse, 0, 7); c.fill(); c.stroke();
+        // a finger shows the way when things go quiet
+        if (idle > 5) {
+            const k = ((idle - 5) % 2.2) / 1.8;
+            if (k <= 1) { const q = ns.pts[Math.min(ns.pts.length - 1, Math.floor(k * ns.pts.length))]; emoji(c, '👆', q.x + 14, q.y + 30, 48); }
+        }
+    }
+    // the finger's glitter trail
+    if (stage === 'trace') {
+        c.strokeStyle = 'rgba(255,193,7,.8)'; c.lineWidth = 6;
+        c.beginPath(); let started = false;
+        ink.forEach(p => { if (!p) { started = false; return; } if (!started) { c.moveTo(p.x, p.y); started = true; } else c.lineTo(p.x, p.y); });
+        c.stroke();
+    }
+}
+function draw() {
+    const c = Stage.begin();
+    drawRoom(c);
+    drawTree(c);
+    drawPile(c);
+    drawBox(c);
+    // counter
+    label(c, `🎁 ${done.length} / ${FULL}`, 300, 105, 28, '#fff', '#b71c1c');
+    particles.forEach(p => {
+        c.globalAlpha = Math.min(1, p.life * 1.5); c.fillStyle = p.c;
+        if (p.star) { starPath(c, p.x, p.y, 7); c.fill(); } else { c.beginPath(); c.arc(p.x, p.y, 4, 0, 7); c.fill(); }
+    });
+    c.globalAlpha = 1;
+    if (banner) { c.globalAlpha = Math.min(1, banner.life); label(c, banner.text, 500, 300, 80, '#ffd23f', '#b71c1c'); c.globalAlpha = 1; }
+}
+function loop(ts) {
+    const dt = last ? Math.min((ts - last) / 1000, .05) : .016;
+    last = ts; t += dt;
+    if (stage !== 'menu') update(dt);
+    draw();
+    requestAnimationFrame(loop);
+}
+for (let i = 0; i < 40; i++) snow.push({ x: Math.random(), y: Math.random(), s: .05 + Math.random() * .08, r: 1 + Math.random() * 2 });
+load(); showSaved();
+setupWord('cat');
+requestAnimationFrame(loop);
+navMenu();
+</script>
+<script src="landscape.js"></script>
+<script src="games.js"></script>
+</body>
+</html>
