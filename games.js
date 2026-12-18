@@ -26,6 +26,7 @@ const DADAS_GAMES = [
     { file: 'drive.html', emoji: '🚗', name: 'Drive & Collect' },
     { file: 'racer.html', emoji: '🏎️', name: 'Racer' },
     { file: 'town-racer.html', emoji: '🏙️', name: 'Town Adventure' },
+    { file: 'christmas-presents.html', emoji: '🎁', name: 'Christmas Presents' },
     { file: 'santa-delivery.html', emoji: '🎅', name: 'Santa Delivery' },
     { file: 'snowball-throw.html', emoji: '❄️', name: 'Snowball Throw' },
     { file: 'fetch.html', emoji: '🐕', name: 'Fetch with Sully' },

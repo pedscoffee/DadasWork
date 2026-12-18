@@ -646,4 +646,12 @@ window.VOICE_SCRIPT = [{"id":"p01-01","text":"A","hint":"letter name"},
 {"id":"p35-19","text":"mom","hint":""},
 {"id":"p35-20","text":"dad","hint":""},
 {"id":"p35-21","text":"ball","hint":""},
-{"id":"p35-22","text":"book","hint":""}];
+{"id":"p35-22","text":"book","hint":""},
+{"id":"p36-01","text":"elf","hint":""},
+{"id":"p36-02","text":"bell","hint":""},
+{"id":"p36-03","text":"Here comes a present!","hint":""},
+{"id":"p36-04","text":"Trace the letters to open it!","hint":""},
+{"id":"p36-05","text":"presents!","hint":""},
+{"id":"p36-06","text":"Ho ho ho!","hint":""},
+{"id":"p36-07","text":"The tree is full!","hint":""},
+{"id":"p36-08","text":"Merry Christmas!","hint":""}];

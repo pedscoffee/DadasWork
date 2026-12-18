@@ -118,6 +118,10 @@ S('Older games', 'Turkey Feathers, Letter Train, Rocket Builder, Feed the Animal
     'Crunch crunch!', 'Squawk!', 'Yum yum!', 'dog', 'bunny', 'monkey', 'mouse', 'panda', 'bear', 'chicken', 'horse', 'squirrel', 'penguin', 'koala',
     'cow', 'pig', 'bee', 'owl', 'egg', 'car', 'hat', 'bed', 'cup', 'moon', 'cake', 'duck', 'frog', 'tree', 'boat', 'mom', 'dad', 'ball', 'book', 'truck', 'train', 'sun', 'bus', 'fox', 'star'
 ]);
+S('Christmas Presents', 'The words inside the presents, then the game lines.', [
+    ...V.presents.map(w => w[0]), 'Here comes a present!', 'Trace the letters to open it!', 'presents!', 'Ho ho ho!',
+    'The tree is full!', 'Merry Christmas!'
+]);
 
 // Pieces that come BEFORE a word ("Find the word" + "cat"). Shown with "…" so they're read
 // like the middle of a sentence. (The "…" doesn't change how the line is matched.)

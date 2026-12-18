@@ -904,3 +904,18 @@
 20. dad
 21. ball
 22. book
+
+## Page 36
+
+👏 **Clap once, then say "Page undefined."**
+
+**Christmas Presents** · _The words inside the presents, then the game lines._
+
+1. elf
+2. bell
+3. Here comes a present!
+4. Trace the letters to open it!
+5. presents!
+6. Ho ho ho!
+7. The tree is full!
+8. Merry Christmas!

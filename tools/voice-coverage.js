@@ -121,6 +121,10 @@ add('rocket', 'Drag each shape to the spot that matches!', 'Blast off!', ...[10,
 ['bone', 'fish', 'carrot', 'banana', 'cheese', 'bamboo', 'honey', 'corn', 'apple', 'acorn', 'shrimp', 'leaves'].forEach(f => add('feed', `Who wants the ${f}?`));
 ['dog', 'cat', 'bunny', 'monkey', 'mouse', 'panda', 'bear', 'chicken', 'horse', 'squirrel', 'penguin', 'koala'].forEach(a => add('feed', `The ${a} doesn't eat that. No thank you!`));
 add('feed', 'Woof woof!', 'Meow!', 'Nom nom nom!', 'Ooh ooh ah ah!', 'Squeak squeak!', 'Munch munch!', 'Mmm, honey!', 'Bawk bawk!', 'Neigh!', 'Crunch crunch!', 'Squawk!', 'Yum yum!', 'Everybody is full! Great job!');
+// Christmas Presents
+V.presents.forEach(([w]) => add('presents', `${spell(w)}. ${w}!`, `${cap(w)}! You read it!`, ...w.toUpperCase().split('').map(L => `${L}!`)));
+[5, 10, 15].forEach(n => add('presents', `${N(n)} presents! Ho ho ho!`));
+add('presents', 'Here comes a present! Trace the letters to open it!', 'Trace the letters to open it!', 'The tree is full! Merry Christmas!');
 
 // extra logged lines
 if (process.argv[2]) fs.readFileSync(process.argv[2], 'utf8').split('\n').filter(Boolean).forEach(l => { const p = l.split('\t'); add(p.length > 1 ? p[0] : 'log', p[p.length - 1]); });

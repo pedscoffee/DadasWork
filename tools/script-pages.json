@@ -4763,5 +4763,65 @@
     "id": "p35-22"
    }
   ]
+ },
+ {
+  "lines": [
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": true,
+    "text": "elf",
+    "id": "p36-01"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "bell",
+    "id": "p36-02"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "Here comes a present!",
+    "id": "p36-03"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "Trace the letters to open it!",
+    "id": "p36-04"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "presents!",
+    "id": "p36-05"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "Ho ho ho!",
+    "id": "p36-06"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "The tree is full!",
+    "id": "p36-07"
+   },
+   {
+    "section": "Christmas Presents",
+    "note": "The words inside the presents, then the game lines.",
+    "first": false,
+    "text": "Merry Christmas!",
+    "id": "p36-08"
+   }
+  ]
  }
 ]
