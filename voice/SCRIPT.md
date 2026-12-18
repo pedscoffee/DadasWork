@@ -1,16 +1,17 @@
-# Dada's Work — Voice Script
+# Dada's Work — Voice Script (full)
 
 ## How to record
 
-- **What you need:** Voice Memos on your phone, a quiet room, the phone about a foot away. Keep the same spot the whole time.
-- **Each page:** 👏 **clap once**, say the page number ("Page five"), pause, then read the lines.
+- **Before you start:** Voice Memos on your phone. In the Settings app → Voice Memos, set **Audio Quality: Compressed**. Turn on **Do Not Disturb** so no notification sounds get recorded. Quiet room, phone about a foot away, same spot the whole time.
+- **Each page:** 👏 **clap once** (sharp), pause, say the page number ("Page five"), pause, then read the lines.
 - **After every line:** pause about **one second** (a slow "one-Mississippi"). The pauses are how the lines get cut apart.
-- **Messed up?** Just 👏 clap and start that page over. The last complete take of each page is the one that's kept.
+- **Messed up?** 👏 Clap and start **that page** over from line 1. The last complete take of the page is the one that's kept.
+- **Want to redo a page you already finished?** Don't go back mid-recording. Keep going, then make a separate short memo of just that page and tell me which page it is.
 - **Lines ending in "…"** are pieces that get glued to a word ("Find the word …" + "cat"). Say them like the middle of a sentence, without trailing off.
 - **Single words:** clear and friendly, like you're answering a question.
 - **Letter sounds:** short and clean ("buh", not "BUHHH"); hold the hissy ones (sss, mmm, fff) for about a second.
-- **In chunks is fine.** Pages 1–8 (cheers, hints, letters, sounds, numbers) make the biggest difference, so they're a good first sitting. Any lines that aren't recorded yet keep using the device voice.
-- **When you're done,** send me the recording(s). About 650 lines, roughly 30–40 minutes in total.
+- **In chunks is fine.** One memo per sitting; tell me which page each memo starts on. Pages 1–5 make the biggest difference (see SCRIPT-SHORT.md). Lines that aren't recorded yet keep using the device voice.
+- **When you're done,** send me the recording(s). 647 lines, roughly 30–40 minutes in total.
 
 
 ## Page 1
@@ -771,7 +772,7 @@
 
 ## Page 31
 
-👏 **Clap once, then say "Page undefined."**
+👏 **Clap once, then say "Page thirty-one."**
 
 **Cement Mixer**
 
@@ -798,7 +799,7 @@
 
 ## Page 32
 
-👏 **Clap once, then say "Page undefined."**
+👏 **Clap once, then say "Page thirty-two."**
 
 **Crane**
 
@@ -817,7 +818,7 @@
 
 ## Page 33
 
-👏 **Clap once, then say "Page undefined."**
+👏 **Clap once, then say "Page thirty-three."**
 
 **Finish Crew**
 
@@ -849,7 +850,7 @@
 
 ## Page 34
 
-👏 **Clap once, then say "Page undefined."**
+👏 **Clap once, then say "Page thirty-four."**
 
 **Older games (1 of 2)** · _Turkey Feathers, Letter Train, Rocket Builder, Feed the Animals._
 
@@ -878,7 +879,7 @@
 
 ## Page 35
 
-👏 **Clap once, then say "Page undefined."**
+👏 **Clap once, then say "Page thirty-five."**
 
 **Older games (2 of 2)**
 
