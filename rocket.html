@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🚀 Rocket Adventure - Blast Off to Space!</title>
+    <meta name="description"
+        content="Count down from ten, blast off into space, and explore the solar system in this exciting rocket game!">
+    <style>
+        :root {
+            --primary: #ff6b35;
+            /* Rocket Orange */
+            --secondary: #004e92;
+            /* Deep Space Blue */
+            --accent: #ffd166;
+            /* Star Gold */
+            --bg: #0b0d17;
+            /* Space Black */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: white;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* --- Hamburguer Menu (Consistency with other games) --- */
+        #game-nav {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 2000;
+        }
+
+        #nav-toggle {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            color: white;
+            font-size: 24px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        #nav-toggle:hover {
+            background: rgba(0, 0, 0, 0.8);
+            transform: scale(1.1);
+        }
+
+        #nav-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 10, 30, 0.95);
+            z-index: 2001;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.3s;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #nav-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #nav-close {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 40px;
+            cursor: pointer;
+        }
+
+        .nav-links {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            text-align: center;
+        }
+
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            font-size: 24px;
+            padding: 10px 30px;
+            border-radius: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            transition: all 0.2s;
+        }
+
+        .nav-links a:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+
+        /* --- Background Stars --- */
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: twinkle var(--duration) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+
+            0%,
+            100% {
+                opacity: 0.3;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+        }
+
+        /* --- Menu Screen --- */
+        #menu {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(11, 13, 23, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+
+        #menu.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .menu-title {
+            font-size: clamp(2.5rem, 10vw, 5rem);
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 2rem;
+            text-shadow: 0 0 20px rgba(255, 107, 53, 0.4);
+            text-align: center;
+        }
+
+        .start-btn {
+            background: linear-gradient(135deg, var(--primary), #e63946);
+            color: white;
+            border: none;
+            padding: 1.5rem 4rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255, 107, 53, 0.3);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 15px 40px rgba(255, 107, 53, 0.5);
+        }
+
+        /* --- Game Elements --- */
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            display: none;
+        }
+
+        #game-container.active {
+            display: block;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* --- Overlays --- */
+        #overlay-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+
+        #countdown {
+            font-size: 15rem;
+            font-weight: 900;
+            color: var(--accent);
+            text-shadow: 0 0 50px rgba(255, 209, 102, 0.5);
+            display: none;
+            animation: pulse-out 1s ease-out infinite;
+        }
+
+        @keyframes pulse-out {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        #blast-off-prompt {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 2rem;
+            border-radius: 20px;
+            border: 2px solid var(--primary);
+            text-align: center;
+            display: none;
+            animation: slide-up 0.5s ease-out;
+        }
+
+        .progress-container {
+            width: 300px;
+            height: 30px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            margin-top: 1.5rem;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff9f1c, #ff6b35, #e63946);
+            transition: width 0.1s ease-out;
+            box-shadow: 0 0 20px var(--primary);
+        }
+
+        @keyframes slide-up {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 78, 146, 0.3);
+            backdrop-filter: blur(5px);
+            padding: 1rem 1.5rem;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-weight: bold;
+            display: none;
+        }
+
+        #hud.active {
+            display: block;
+        }
+
+        #victory-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+            text-align: center;
+        }
+
+        #victory-screen.active {
+            display: flex;
+        }
+
+        .victory-title {
+            font-size: 4rem;
+            color: var(--accent);
+            margin-bottom: 2rem;
+        }
+
+        /* --- Animations --- */
+        .shake {
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0% {
+                transform: translate(1px, 1px) rotate(0deg);
+            }
+
+            10% {
+                transform: translate(-1px, -2px) rotate(-1deg);
+            }
+
+            20% {
+                transform: translate(-3px, 0px) rotate(1deg);
+            }
+
+            30% {
+                transform: translate(3px, 2px) rotate(0deg);
+            }
+
+            40% {
+                transform: translate(1px, -1px) rotate(1deg);
+            }
+
+            50% {
+                transform: translate(-1px, 2px) rotate(-1deg);
+            }
+
+            60% {
+                transform: translate(-3px, 1px) rotate(0deg);
+            }
+
+            70% {
+                transform: translate(3px, 1px) rotate(-1deg);
+            }
+
+            80% {
+                transform: translate(-1px, -1px) rotate(1deg);
+            }
+
+            90% {
+                transform: translate(1px, 2px) rotate(0deg);
+            }
+
+            100% {
+                transform: translate(1px, -2px) rotate(-1deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="starfield"></div>
+
+    <!-- Navigation Overlay -->
+    <div id="game-nav">
+        <button id="nav-toggle">☰</button>
+    </div>
+
+    <div id="nav-overlay" class="hidden">
+        <button id="nav-close">✕</button>
+        <div class="nav-links">
+            <a href="index.html">🏠 Home</a>
+            <a href="rocket.html">🚀 Rocket Adventure</a>
+            <a href="firetruck.html">🚒 Fire Truck</a>
+            <a href="excavator.html">🚜 Excavator</a>
+            <a href="submarine.html">🌊 Submarine</a>
+            <a href="snowball-throw.html">❄️ Snowball Throw</a>
+        </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="menu">
+        <h1 class="menu-title">Rocket Adventure</h1>
+        <button class="start-btn" onclick="initiateMission()">Launch Mission</button>
+        <p style="margin-top: 2rem; color: #8d99ae;">Get ready for blast off!</p>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud">
+        Planets Visited: <span id="planets-count">0</span> / 4
+    </div>
+
+    <!-- Overlays -->
+    <div id="overlay-layer">
+        <div id="countdown">10</div>
+
+        <div id="blast-off-prompt">
+            <h2 style="color: var(--primary); margin-bottom: 0.5rem;">BOOSTING ENGINES!</h2>
+            <p>SPAM <span style="color: var(--accent); font-weight: bold;">SPACE</span> TO BLAST OFF!</p>
+            <div class="progress-container">
+                <div id="blast-progress" class="progress-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Container -->
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+    </div>
+
+    <!-- Victory Screen -->
+    <div id="victory-screen">
+        <h2 class="victory-title">MISSION ACCOMPLISHED!</h2>
+        <p style="font-size: 1.5rem; margin-bottom: 2rem;">You've explored the solar system!</p>
+        <button class="start-btn" onclick="location.reload()">Return to Base</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const menu = document.getElementById('menu');
+        const gameContainer = document.getElementById('game-container');
+        const countdownEl = document.getElementById('countdown');
+        const blastPrompt = document.getElementById('blast-off-prompt');
+        const blastProgress = document.getElementById('blast-progress');
+        const planetsCountEl = document.getElementById('planets-count');
+        const hud = document.getElementById('hud');
+        const victoryScreen = document.getElementById('victory-screen');
+
+        // Game State Constants
+        const STATE_MENU = 'MENU';
+        const STATE_COUNTDOWN = 'COUNTDOWN';
+        const STATE_BLASTOFF = 'BLASTOFF';
+        const STATE_FLYING = 'FLYING';
+        const STATE_VICTORY = 'VICTORY';
+
+        let gameState = STATE_MENU;
+        let launchProgress = 0;
+        let countdownValue = 10;
+
+        let width, height;
+        let lastTime = 0;
+
+        // Assets
+        const assets = {
+            rocket: new Image(),
+            earth: new Image(),
+            mars: new Image(),
+            jupiter: new Image(),
+            saturn: new Image()
+        };
+        assets.rocket.src = 'assets/rocket/rocket.png';
+        assets.earth.src = 'assets/rocket/earth.png';
+        assets.mars.src = 'assets/rocket/mars.png';
+        assets.jupiter.src = 'assets/rocket/jupiter.png';
+        assets.saturn.src = 'assets/rocket/saturn.png';
+
+        // Camera
+        const camera = {
+            x: 0,
+            y: 0,
+            zoom: 1
+        };
+
+        // Rocket Object
+        const rocket = {
+            x: 0,
+            y: 0,
+            rot: 0,
+            vx: 0,
+            vy: 0,
+            thrust: 0,
+            width: 80,
+            height: 120,
+            particles: []
+        };
+
+        // Planets
+        const planets = [
+            { name: 'Earth', x: 0, y: 0, radius: 150, img: assets.earth, visited: false },
+            { name: 'Mars', x: 1500, y: -1000, radius: 100, img: assets.mars, visited: false },
+            { name: 'Jupiter', x: -2000, y: -3000, radius: 300, img: assets.jupiter, visited: false },
+            { name: 'Saturn', x: 3000, y: -5000, radius: 250, img: assets.saturn, visited: false }
+        ];
+
+        let visitedCount = 0;
+
+        // --- Starfield Initialization ---
+        function initStars() {
+            const field = document.getElementById('starfield');
+            for (let i = 0; i < 200; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                const size = Math.random() * 3 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.setProperty('--duration', (Math.random() * 3 + 2) + 's');
+                field.appendChild(star);
+            }
+        }
+
+        // --- Window Resize ---
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        initStars();
+
+        // --- Mission Initiation ---
+        function initiateMission() {
+            menu.style.opacity = '0';
+            setTimeout(() => {
+                menu.classList.add('hidden');
+                gameContainer.classList.add('active');
+                startCountdown();
+            }, 500);
+        }
+
+        function startCountdown() {
+            gameState = STATE_COUNTDOWN;
+            countdownValue = 10;
+            countdownEl.style.display = 'block';
+
+            const countInterval = setInterval(() => {
+                countdownValue--;
+                if (countdownValue > 0) {
+                    countdownEl.textContent = countdownValue;
+                } else if (countdownValue === 0) {
+                    countdownEl.textContent = "LIFT OFF!";
+                    // Initial shake
+                    document.body.classList.add('shake');
+                } else {
+                    clearInterval(countInterval);
+                    countdownEl.style.display = 'none';
+                    startBlastOffSequence();
+                }
+            }, 1000);
+        }
+
+        function startBlastOffSequence() {
+            gameState = STATE_BLASTOFF;
+            blastPrompt.style.display = 'block';
+
+            // Player must spam space key
+            window.addEventListener('keydown', handleBlastOffInput);
+            window.addEventListener('touchstart', handleBlastOffInput);
+        }
+
+        function handleBlastOffInput(e) {
+            if (gameState !== STATE_BLASTOFF) return;
+            if (e.type === 'keydown' && e.code !== 'Space') return;
+
+            launchProgress += 4; // 25 hits to blast off
+            if (launchProgress > 100) launchProgress = 100;
+
+            blastProgress.style.width = launchProgress + '%';
+
+            if (launchProgress >= 100) {
+                window.removeEventListener('keydown', handleBlastOffInput);
+                window.removeEventListener('touchstart', handleBlastOffInput);
+                finishBlastOff();
+            }
+        }
+
+        function finishBlastOff() {
+            blastPrompt.style.animation = 'slide-up 0.5s reverse forwards';
+            setTimeout(() => {
+                blastPrompt.style.display = 'none';
+                document.body.classList.remove('shake');
+                gameState = STATE_FLYING;
+                hud.classList.add('active');
+
+                // Set rocket initial position on Earth
+                rocket.x = planets[0].x;
+                rocket.y = planets[0].y - planets[0].radius - 50;
+                rocket.vx = 0;
+                rocket.vy = -5;
+                planets[0].visited = true;
+                updateHUD();
+            }, 500);
+        }
+
+        function updateHUD() {
+            visitedCount = planets.filter(p => p.visited).length;
+            planetsCountEl.textContent = visitedCount;
+
+            if (visitedCount === planets.length && gameState !== STATE_VICTORY) {
+                setTimeout(() => {
+                    gameState = STATE_VICTORY;
+                    victoryScreen.classList.add('active');
+                }, 1000);
+            }
+        }
+
+        // --- Input Handling ---
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        // --- Particles ---
+        function createParticle(x, y, angle, speed) {
+            rocket.particles.push({
+                x, y,
+                vx: Math.cos(angle + Math.PI + (Math.random() - 0.5) * 0.5) * (3 + Math.random() * 5),
+                vy: Math.sin(angle + Math.PI + (Math.random() - 0.5) * 0.5) * (3 + Math.random() * 5),
+                life: 1.0,
+                color: Math.random() > 0.5 ? 'var(--primary)' : 'var(--accent)'
+            });
+        }
+
+        // --- Main Game Loop ---
+        function update(dt) {
+            if (gameState === STATE_FLYING) {
+                // Thrust and rotation
+                if (keys['ArrowLeft']) rocket.rot -= 0.05;
+                if (keys['ArrowRight']) rocket.rot += 0.05;
+
+                if (keys['ArrowUp']) {
+                    rocket.thrust = 0.5;
+                    rocket.vx += Math.cos(rocket.rot - Math.PI / 2) * rocket.thrust;
+                    rocket.vy += Math.sin(rocket.rot - Math.PI / 2) * rocket.thrust;
+
+                    // Create exhaust particles
+                    const exX = rocket.x - Math.cos(rocket.rot - Math.PI / 2) * 40;
+                    const exY = rocket.y - Math.sin(rocket.rot - Math.PI / 2) * 40;
+                    for (let i = 0; i < 3; i++) createParticle(exX, exY, rocket.rot - Math.PI / 2, 2);
+                } else {
+                    rocket.thrust = 0;
+                }
+
+                // Physics
+                rocket.x += rocket.vx;
+                rocket.y += rocket.vy;
+
+                // Friction / Drag in space (simplified)
+                rocket.vx *= 0.99;
+                rocket.vy *= 0.99;
+
+                // Collision with planets
+                planets.forEach(p => {
+                    const dx = rocket.x - p.x;
+                    const dy = rocket.y - p.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < p.radius + 30) {
+                        // Mark as visited
+                        if (!p.visited) {
+                            p.visited = true;
+                            updateHUD();
+                        }
+
+                        // Bounce off planet
+                        const angle = Math.atan2(dy, dx);
+                        const pushX = Math.cos(angle) * (p.radius + 30 - dist);
+                        const pushY = Math.sin(angle) * (p.radius + 30 - dist);
+                        rocket.x += pushX;
+                        rocket.y += pushY;
+
+                        // Reflect velocity
+                        const nx = Math.cos(angle);
+                        const ny = Math.sin(angle);
+                        const dot = rocket.vx * nx + rocket.vy * ny;
+                        rocket.vx = (rocket.vx - 2 * dot * nx) * 0.5;
+                        rocket.vy = (rocket.vy - 2 * dot * ny) * 0.5;
+                    }
+                });
+
+                // Update Camera
+                camera.x += (rocket.x - camera.x) * 0.1;
+                camera.y += (rocket.y - camera.y) * 0.1;
+
+                // Update Particles
+                rocket.particles.forEach((p, i) => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= 0.02;
+                    if (p.life <= 0) rocket.particles.splice(i, 1);
+                });
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.translate(width / 2, height / 2);
+            ctx.scale(camera.zoom, camera.zoom);
+            ctx.translate(-camera.x, -camera.y);
+
+            // Draw Planets
+            planets.forEach(p => {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+
+                // Planet Glow
+                const glow = ctx.createRadialGradient(0, 0, p.radius * 0.8, 0, 0, p.radius * 1.5);
+                glow.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
+                glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius * 1.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (p.img.complete) {
+                    ctx.drawImage(p.img, -p.radius, -p.radius, p.radius * 2, p.radius * 2);
+                } else {
+                    ctx.fillStyle = '#444';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Badge if visited
+                if (p.visited) {
+                    ctx.fillStyle = 'var(--accent)';
+                    ctx.font = 'bold 40px Arial';
+                    ctx.fillText('✓', p.radius - 20, -p.radius + 20);
+                }
+
+                ctx.restore();
+            });
+
+            // Draw Particles
+            rocket.particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.life * 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // Draw Rocket
+            if (gameState === STATE_FLYING || gameState === STATE_BLASTOFF) {
+                ctx.save();
+                ctx.translate(rocket.x, rocket.y);
+                ctx.rotate(rocket.rot);
+
+                if (assets.rocket.complete) {
+                    ctx.drawImage(assets.rocket, -rocket.width / 2, -rocket.height / 2, rocket.width, rocket.height);
+                } else {
+                    // Fallback rocket
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(-20, -40, 40, 80);
+                    ctx.fillStyle = 'red';
+                    ctx.beginPath();
+                    ctx.moveTo(-20, -40);
+                    ctx.lineTo(20, -40);
+                    ctx.lineTo(0, -70);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            const dt = timestamp - lastTime;
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        requestAnimationFrame(gameLoop);
+
+        // --- Hamburger Menu Logic ---
+        const navToggle = document.getElementById('nav-toggle');
+        const navOverlay = document.getElementById('nav-overlay');
+        const navClose = document.getElementById('nav-close');
+
+        navToggle.addEventListener('click', () => {
+            navOverlay.classList.remove('hidden');
+        });
+
+        navClose.addEventListener('click', () => {
+            navOverlay.classList.add('hidden');
+        });
+
+    </script>
+</body>
+
+</html>
